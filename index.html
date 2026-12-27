@@ -1,0 +1,193 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Керт легенда ✦</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#05030c;overflow:hidden;
+}
+canvas{width:100vw;height:100vh;display:block}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<script>
+const canvas=document.getElementById("scene");
+const ctx=canvas.getContext("2d");
+let W,H,dpr,particles=[],dust=[],t=0;
+
+function resize(){
+ dpr=Math.min(devicePixelRatio||1,2);
+ W=innerWidth;H=innerHeight;
+ canvas.width=W*dpr;canvas.height=H*dpr;
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ create();
+}
+
+function polygon(R){
+ return Array.from({length:10},(_,i)=>{
+  let a=-Math.PI/2+i*Math.PI/5;
+  let r=i%2===0?R:R*.43;
+  return {x:Math.cos(a)*r,y:Math.sin(a)*r};
+ });
+}
+
+function inside(x,y,p){
+ let c=false;
+ for(let i=0,j=9;i<10;j=i++){
+  if((p[i].y>y)!==(p[j].y>y)&&
+  x<(p[j].x-p[i].x)*(y-p[i].y)/(p[j].y-p[i].y)+p[i].x)c=!c;
+ }
+ return c;
+}
+
+function create(){
+ particles=[];dust=[];
+ const R=Math.min(W*.32,H*.28);
+ const p=polygon(R);
+
+ for(let i=0;i<650;i++){
+  let x,y;
+  do{
+   x=(Math.random()*2-1)*R;
+   y=(Math.random()*2-1)*R;
+  }while(!inside(x,y,p));
+
+  particles.push({
+   x,y,
+   size:Math.random()*2.2+1,
+   phase:Math.random()*6.28,
+   speed:Math.random()*2+1,
+   color:Math.random()>.25?"#bba5ff":"#ffffff"
+  });
+ }
+
+ for(let i=0;i<110;i++){
+  dust.push({
+   x:Math.random()*W,
+   y:Math.random()*H,
+   size:Math.random()*1.7+.3,
+   phase:Math.random()*6.28
+  });
+ }
+}
+
+function star(x,y,r,alpha){
+ ctx.save();
+ ctx.translate(x,y);
+ ctx.globalAlpha=alpha;
+ ctx.fillStyle="#e8ddff";
+ ctx.shadowColor="#b69aff";
+ ctx.shadowBlur=15;
+ ctx.beginPath();
+ ctx.moveTo(0,-r);
+ ctx.lineTo(r*.16,-r*.16);
+ ctx.lineTo(r,0);
+ ctx.lineTo(r*.16,r*.16);
+ ctx.lineTo(0,r);
+ ctx.lineTo(-r*.16,r*.16);
+ ctx.lineTo(-r,0);
+ ctx.lineTo(-r*.16,-r*.16);
+ ctx.closePath();
+ ctx.fill();
+ ctx.restore();
+}
+
+function draw(){
+ t+=.016;
+ ctx.clearRect(0,0,W,H);
+
+ const R=Math.min(W*.32,H*.28);
+ const cx=W/2,cy=H/2-35;
+ const rotation=t*.17;
+ const pulse=1+Math.sin(t*1.5)*.035;
+
+ // Космическая пыль
+ for(const d of dust){
+  ctx.globalAlpha=.15+.5*(.5+.5*Math.sin(t+d.phase));
+  ctx.fillStyle="#c8b7ff";
+  ctx.beginPath();
+  ctx.arc(d.x,d.y,d.size,0,Math.PI*2);
+  ctx.fill();
+ }
+
+ ctx.globalAlpha=1;
+
+ ctx.save();
+ ctx.translate(cx,cy);
+ ctx.rotate(rotation);
+ ctx.scale(pulse,pulse);
+
+ // Орбиты вокруг звезды
+ for(let i=0;i<2;i++){
+  ctx.save();
+  ctx.rotate(t*(i===0?.12:-.09));
+  ctx.beginPath();
+  ctx.ellipse(0,0,R*1.35,R*.48,i*.6,0,Math.PI*2);
+  ctx.strokeStyle=i===0?"rgba(183,153,255,.3)":"rgba(255,255,255,.13)";
+  ctx.lineWidth=1;
+  ctx.shadowColor="#a88aff";
+  ctx.shadowBlur=12;
+  ctx.stroke();
+  ctx.restore();
+ }
+
+ // Светящееся ядро
+ const glow=ctx.createRadialGradient(0,0,0,0,0,R);
+ glow.addColorStop(0,"rgba(157,111,255,.2)");
+ glow.addColorStop(1,"rgba(80,40,150,0)");
+ ctx.fillStyle=glow;
+ ctx.beginPath();
+ ctx.arc(0,0,R*1.5,0,Math.PI*2);
+ ctx.fill();
+
+ // Звезда из частиц
+ for(const p of particles){
+  const flicker=.35+.65*Math.abs(Math.sin(t*p.speed+p.phase));
+  ctx.globalAlpha=flicker;
+  ctx.fillStyle=p.color;
+  ctx.shadowColor="#a98aff";
+  ctx.shadowBlur=12;
+  ctx.font=`${p.size*2.5}px serif`;
+  ctx.fillText("✦",p.x,p.y);
+ }
+
+ ctx.restore();
+ ctx.globalAlpha=1;
+ ctx.shadowBlur=0;
+
+ // Орбитальные искры
+ for(let i=0;i<7;i++){
+  const a=t*.45+i*Math.PI*2/7;
+  const x=cx+Math.cos(a)*R*1.35;
+  const y=cy+Math.sin(a)*R*.48;
+  star(x,y,3+Math.sin(t*2+i)*1.5,.65);
+ }
+
+ // Заголовок
+ const fade=Math.min(1,t/3);
+ ctx.globalAlpha=fade;
+ ctx.textAlign="center";
+ ctx.textBaseline="middle";
+ ctx.font=`${Math.min(27,W*.065)}px Georgia, serif`;
+ ctx.fillStyle="#eee5ff";
+ ctx.shadowColor="#ad8aff";
+ ctx.shadowBlur=22;
+ ctx.fillText("керт легенда",W/2,cy+R+65);
+
+ ctx.globalAlpha=1;
+ ctx.shadowBlur=0;
+
+ requestAnimationFrame(draw);
+}
+
+window.addEventListener("resize",resize);
+resize();
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
